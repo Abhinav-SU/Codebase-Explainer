@@ -41,3 +41,10 @@
   - Upload -> file listing/content -> summarization -> query flow
   - Dependency graph generation and codebase comparison endpoints
 - Tests isolate filesystem state via temporary upload/summary directories and disable AI/cleanup side effects for deterministic runs.
+
+### Documentation
+- Rewrote `README.md` for accurate, from-scratch setup and execution:
+  - Updated dependency install paths (full vs minimal)
+  - Clarified environment configuration for demo vs AI mode
+  - Documented current endpoint surface and URLs
+  - Added test execution instructions and runtime behavior notes
