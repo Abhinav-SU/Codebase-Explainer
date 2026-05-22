@@ -33,3 +33,11 @@
 - Added retry logic with exponential backoff for Gemini query generation to reduce transient failure impact.
 - Strengthened query request validation (`question` length bounds and `max_results` bounds).
 - Hardened ZIP upload validation and extraction path checks using normalized destination path validation.
+
+### Testing
+- Added `tests/test_api_endpoints.py` with integration-style API coverage using `TestClient`.
+- New tests verify end-to-end behavior for:
+  - Health checks
+  - Upload -> file listing/content -> summarization -> query flow
+  - Dependency graph generation and codebase comparison endpoints
+- Tests isolate filesystem state via temporary upload/summary directories and disable AI/cleanup side effects for deterministic runs.
