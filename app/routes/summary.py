@@ -13,7 +13,7 @@ from typing import List, Dict, Optional
 from datetime import datetime
 
 from fastapi import APIRouter, HTTPException, status, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.config import settings
 from utils.logger import setup_logger
@@ -28,7 +28,7 @@ class FileSummary(BaseModel):
     template_summary: dict
     ai_summary: Optional[str] = None
     embedding_id: Optional[str] = None
-    parse_errors: List[str] = []
+    parse_errors: List[str] = Field(default_factory=list)
 
 
 class SummaryResponse(BaseModel):
@@ -278,7 +278,7 @@ Provide:
                 "upload_id": upload_id,
                 "summarized_at": datetime.utcnow().isoformat(),
                 "total_files": len(summaries),
-                "files": [s.dict() for s in summaries]
+                "files": [s.model_dump() for s in summaries]
             }
             
             with open(output_file, 'w', encoding='utf-8') as f:
@@ -298,7 +298,7 @@ summarizer = CodeSummarizer()
 @router.post("/{upload_id}", response_model=SummaryResponse)
 async def summarize_codebase(
     upload_id: str,
-    mode: str = Query('template', regex='^(template|ai|hybrid)$', description="Summarization mode")
+    mode: str = Query('template', pattern='^(template|ai|hybrid)$', description="Summarization mode")
 ):
     """
     Generate summaries for all files in an upload.

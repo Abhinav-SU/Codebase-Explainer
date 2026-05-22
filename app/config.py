@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Optional
 from pydantic_settings import BaseSettings
 from pydantic import Field, field_validator
+from pydantic_settings import SettingsConfigDict
 import warnings
 
 
@@ -51,9 +52,10 @@ class Settings(BaseSettings):
     # Demo Mode
     demo_mode: bool = Field(default=False, env='DEMO_MODE')
     
-    class Config:
-        env_file = '.env'
-        case_sensitive = False
+    model_config = SettingsConfigDict(
+        env_file='.env',
+        case_sensitive=False
+    )
     
     @field_validator('gemini_api_key')
     @classmethod
