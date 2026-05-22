@@ -51,7 +51,8 @@ class FileHandler:
         Returns (is_valid, error_message)
         """
         # Check file extension
-        if not file.filename.endswith('.zip'):
+        filename = (file.filename or "").strip()
+        if not filename.lower().endswith('.zip'):
             return False, "Only .zip files are allowed"
         
         # Check file size (read first chunk to get size)
@@ -113,7 +114,11 @@ class FileHandler:
             with zipfile.ZipFile(zip_path, 'r') as zip_ref:
                 # Check for path traversal attacks
                 for member in zip_ref.namelist():
-                    if member.startswith('/') or '..' in member:
+                    member_path = Path(member)
+                    if member_path.is_absolute():
+                        raise ValueError(f"Unsafe file path in ZIP: {member}")
+                    destination = (extract_path / member_path).resolve()
+                    if not str(destination).startswith(str(extract_path.resolve())):
                         raise ValueError(f"Unsafe file path in ZIP: {member}")
                 
                 # Extract

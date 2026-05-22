@@ -24,3 +24,12 @@
 - Replaced ad-hoc list-based rate limiting with a bounded, lock-protected deque implementation and proxy-aware client IP normalization (`X-Forwarded-For` support).
 - Standardized upload path resolution in graph/comparison routes to use configured absolute paths from `settings` instead of hardcoded relative `uploads/` paths.
 - Added bounded in-memory cache helpers for dependency graph and metadata caches to prevent unbounded growth in long-running processes.
+
+### Missing functionality
+- Replaced placeholder Q&A endpoint with a working retrieval flow over persisted summaries:
+  - Keyword-based source ranking and evidence extraction.
+  - Template-mode fallback answers when AI is unavailable.
+  - Gemini-backed answer generation when configured.
+- Added retry logic with exponential backoff for Gemini query generation to reduce transient failure impact.
+- Strengthened query request validation (`question` length bounds and `max_results` bounds).
+- Hardened ZIP upload validation and extraction path checks using normalized destination path validation.
