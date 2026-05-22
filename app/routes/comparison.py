@@ -9,6 +9,7 @@ from datetime import datetime
 from app.models.codebase_metadata import CodebaseMetadata, CodebaseComparison
 from app.services.comparison import CodebaseComparator
 from app.services.metadata_builder import MetadataBuilder
+from app.config import settings
 from utils.logger import setup_logger
 
 router = APIRouter()
@@ -16,6 +17,15 @@ logger = setup_logger(__name__)
 
 # Cache for metadata
 _metadata_cache: Dict[str, CodebaseMetadata] = {}
+_MAX_METADATA_CACHE_ITEMS = 100
+
+
+def _cache_metadata(upload_id: str, metadata: CodebaseMetadata) -> None:
+    """Store metadata in bounded cache to avoid unbounded memory growth."""
+    if upload_id not in _metadata_cache and len(_metadata_cache) >= _MAX_METADATA_CACHE_ITEMS:
+        oldest_key = next(iter(_metadata_cache))
+        del _metadata_cache[oldest_key]
+    _metadata_cache[upload_id] = metadata
 
 
 @router.get("/metadata/{upload_id}", response_model=CodebaseMetadata)
@@ -32,7 +42,7 @@ async def get_codebase_metadata(
         logger.info(f"Returning cached metadata for {upload_id}")
         return _metadata_cache[upload_id]
     
-    upload_dir = Path("uploads") / upload_id
+    upload_dir = settings.get_absolute_path(settings.upload_dir) / upload_id
     
     if not upload_dir.exists():
         raise HTTPException(status_code=404, detail=f"Upload {upload_id} not found")
@@ -43,7 +53,7 @@ async def get_codebase_metadata(
         metadata = builder.build_metadata(upload_id)
         
         # Cache it
-        _metadata_cache[upload_id] = metadata
+        _cache_metadata(upload_id, metadata)
         
         logger.info(f"Generated metadata for {upload_id}: {metadata.total_files} files")
         return metadata
@@ -97,7 +107,7 @@ async def list_available_codebases() -> List[Dict]:
     List all uploaded codebases available for comparison.
     Returns basic info for each upload.
     """
-    upload_dir = Path("uploads")
+    upload_dir = settings.get_absolute_path(settings.upload_dir)
     
     if not upload_dir.exists():
         return []

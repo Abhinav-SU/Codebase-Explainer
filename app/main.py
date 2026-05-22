@@ -151,26 +151,52 @@ async def general_exception_handler(request: Request, exc: Exception):
 
 
 # Rate limiting (simple in-memory implementation)
-from collections import defaultdict
+from collections import defaultdict, deque
 from datetime import datetime, timedelta
+from threading import Lock
 
-rate_limit_tracker = defaultdict(list)
+class InMemoryRateLimiter:
+    """Small bounded in-memory limiter for single-process deployments."""
+
+    def __init__(self, requests_per_minute: int):
+        self.requests_per_minute = requests_per_minute
+        self._requests = defaultdict(deque)
+        self._lock = Lock()
+
+    def _normalize_client_ip(self, request: Request) -> str:
+        # Honor proxied client address when available.
+        forwarded_for = request.headers.get("x-forwarded-for")
+        if forwarded_for:
+            return forwarded_for.split(",")[0].strip()
+        return request.client.host if request.client else "unknown"
+
+    def check_and_track(self, request: Request) -> tuple[bool, int]:
+        now = datetime.now()
+        threshold = now - timedelta(minutes=1)
+        client_ip = self._normalize_client_ip(request)
+
+        with self._lock:
+            entries = self._requests[client_ip]
+            while entries and entries[0] < threshold:
+                entries.popleft()
+
+            if len(entries) >= self.requests_per_minute:
+                return False, 0
+
+            entries.append(now)
+            remaining = self.requests_per_minute - len(entries)
+            return True, remaining
+
+
+rate_limiter = InMemoryRateLimiter(settings.rate_limit_per_minute)
 
 
 @app.middleware("http")
 async def rate_limit_middleware(request: Request, call_next):
     """Simple rate limiting per IP address."""
-    client_ip = request.client.host
-    current_time = datetime.now()
-    
-    # Clean old entries
-    rate_limit_tracker[client_ip] = [
-        timestamp for timestamp in rate_limit_tracker[client_ip]
-        if current_time - timestamp < timedelta(minutes=1)
-    ]
-    
-    # Check rate limit
-    if len(rate_limit_tracker[client_ip]) >= settings.rate_limit_per_minute:
+    allowed, remaining = rate_limiter.check_and_track(request)
+
+    if not allowed:
         return JSONResponse(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             content={
@@ -179,15 +205,10 @@ async def rate_limit_middleware(request: Request, call_next):
                 "retry_after": 60
             }
         )
-    
-    # Add current request
-    rate_limit_tracker[client_ip].append(current_time)
-    
+
     response = await call_next(request)
     response.headers["X-RateLimit-Limit"] = str(settings.rate_limit_per_minute)
-    response.headers["X-RateLimit-Remaining"] = str(
-        settings.rate_limit_per_minute - len(rate_limit_tracker[client_ip])
-    )
+    response.headers["X-RateLimit-Remaining"] = str(remaining)
     
     return response
 

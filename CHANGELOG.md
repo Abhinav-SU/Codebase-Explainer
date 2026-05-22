@@ -19,3 +19,8 @@
   - Replaced `.dict()` with `.model_dump()` for model serialization.
   - Replaced `class Config` settings pattern with `SettingsConfigDict`.
 - Fixed mutable default model field in `FileSummary.parse_errors` using `Field(default_factory=list)`.
+
+### Architecture improvements
+- Replaced ad-hoc list-based rate limiting with a bounded, lock-protected deque implementation and proxy-aware client IP normalization (`X-Forwarded-For` support).
+- Standardized upload path resolution in graph/comparison routes to use configured absolute paths from `settings` instead of hardcoded relative `uploads/` paths.
+- Added bounded in-memory cache helpers for dependency graph and metadata caches to prevent unbounded growth in long-running processes.

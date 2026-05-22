@@ -5,15 +5,24 @@ from fastapi import APIRouter, HTTPException
 from pathlib import Path
 from typing import Dict
 import logging
-import json
 
 from app.services.dependency_graph import DependencyGraphBuilder
+from app.config import settings
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
 # Cache for computed graphs
 _graph_cache = {}
+_MAX_GRAPH_CACHE_ITEMS = 50
+
+
+def _cache_graph(upload_id: str, graph_data: Dict) -> None:
+    """Store graph in bounded cache to prevent unbounded growth."""
+    if upload_id not in _graph_cache and len(_graph_cache) >= _MAX_GRAPH_CACHE_ITEMS:
+        oldest_key = next(iter(_graph_cache))
+        del _graph_cache[oldest_key]
+    _graph_cache[upload_id] = graph_data
 
 
 @router.get("/graph/{upload_id}")
@@ -32,7 +41,7 @@ async def get_dependency_graph(upload_id: str) -> Dict:
         logger.info(f"Returning cached graph for {upload_id}")
         return _graph_cache[upload_id]
     
-    upload_dir = Path("uploads") / upload_id
+    upload_dir = settings.get_absolute_path(settings.upload_dir) / upload_id
     
     if not upload_dir.exists():
         raise HTTPException(status_code=404, detail=f"Upload {upload_id} not found")
@@ -43,7 +52,7 @@ async def get_dependency_graph(upload_id: str) -> Dict:
         graph_data = builder.build_graph(upload_id)
         
         # Cache the result
-        _graph_cache[upload_id] = graph_data
+        _cache_graph(upload_id, graph_data)
         
         logger.info(f"Successfully built graph for {upload_id}")
         return graph_data
@@ -63,7 +72,7 @@ async def get_file_dependencies(upload_id: str, file_path: str) -> Dict:
         - imported_by: Files that import this file
         - counts: Metrics
     """
-    upload_dir = Path("uploads") / upload_id
+    upload_dir = settings.get_absolute_path(settings.upload_dir) / upload_id
     
     if not upload_dir.exists():
         raise HTTPException(status_code=404, detail=f"Upload {upload_id} not found")
@@ -73,7 +82,7 @@ async def get_file_dependencies(upload_id: str, file_path: str) -> Dict:
         if upload_id not in _graph_cache:
             builder = DependencyGraphBuilder(upload_dir)
             graph_data = builder.build_graph(upload_id)
-            _graph_cache[upload_id] = graph_data
+            _cache_graph(upload_id, graph_data)
         else:
             # Rebuild builder from cache for file query
             builder = DependencyGraphBuilder(upload_dir)
