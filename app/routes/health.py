@@ -7,7 +7,7 @@ from fastapi import APIRouter, status
 from pydantic import BaseModel
 
 from app.config import settings
-from utils.cleanup import cleanup_manager
+import utils.cleanup as cleanup_state
 
 router = APIRouter()
 
@@ -28,9 +28,9 @@ async def health_check():
     Returns system status and configuration.
     """
     disk_usage = None
-    if cleanup_manager:
+    if cleanup_state.cleanup_manager:
         try:
-            disk_usage = cleanup_manager.get_disk_usage()
+            disk_usage = cleanup_state.cleanup_manager.get_disk_usage()
         except Exception:
             pass
     
@@ -52,7 +52,7 @@ async def readiness_check():
     checks = {
         "directories": False,
         "ai_configured": settings.ai_available or settings.demo_mode,
-        "cleanup_running": cleanup_manager is not None if settings.cleanup_enabled else True
+        "cleanup_running": cleanup_state.cleanup_manager is not None if settings.cleanup_enabled else True
     }
     
     # Check directories exist

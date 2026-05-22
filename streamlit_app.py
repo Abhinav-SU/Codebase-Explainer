@@ -333,7 +333,7 @@ def display_codebase_view():
     
     # Tabs for different views - NOW WITH 5 TABS!
     tab1, tab2, tab3, tab4, tab5 = st.tabs([
-        "� Files & Summaries", 
+        "📂 Files & Summaries",
         "📊 Overview", 
         "💬 Ask AI",
         "⚖️ Compare",
@@ -443,7 +443,7 @@ def display_file_details(upload_id, file_info):
     if not summary_data.get('files') and upload_id:
         try:
             with st.spinner("Loading summaries..."):
-                response = requests.get(f"{API_BASE_URL}/summary/{upload_id}?mode=hybrid", timeout=30)
+                response = requests.get(f"{API_BASE_URL}/summary/{upload_id}", timeout=30)
                 if response.status_code == 200:
                     summary_data = response.json()
                     st.session_state['summary_data'] = summary_data
@@ -477,7 +477,7 @@ def display_file_details(upload_id, file_info):
         st.markdown("---")
     
     # Quick Stats
-    st.markdown("#### � Quick Stats")
+    st.markdown("#### 📌 Quick Stats")
     col1, col2, col3, col4 = st.columns(4)
     
     with col1:
@@ -527,7 +527,8 @@ def display_file_details(upload_id, file_info):
     with st.expander("📜 View File Content", expanded=False):
         try:
             content_response = requests.get(
-                f"{API_BASE_URL}/files/{upload_id}/{file_info['relative_path']}",
+                f"{API_BASE_URL}/files/{upload_id}/content",
+                params={"path": file_info["relative_path"]},
                 timeout=10
             )
             if content_response.status_code == 200:
@@ -551,7 +552,7 @@ def display_overview(upload_id):
     if not summary_data.get('files') and upload_id:
         try:
             with st.spinner("Loading summaries..."):
-                response = requests.get(f"{API_BASE_URL}/summary/{upload_id}?mode=hybrid", timeout=30)
+                response = requests.get(f"{API_BASE_URL}/summary/{upload_id}", timeout=30)
                 if response.status_code == 200:
                     summary_data = response.json()
                     st.session_state['summary_data'] = summary_data
@@ -672,9 +673,11 @@ def display_qa_section(upload_id):
             if qa.get('sources'):
                 with st.expander(f"📚 Sources ({len(qa['sources'])} files)", expanded=False):
                     for source in qa['sources']:
-                        st.markdown(f"- `{source['file']}`")
-                        if source.get('snippet'):
-                            st.code(source['snippet'], language='python')
+                        source_path = source.get('filepath') or source.get('file', 'unknown')
+                        st.markdown(f"- `{source_path}`")
+                        snippet = source.get('text_snippet') or source.get('snippet')
+                        if snippet:
+                            st.code(snippet, language='python')
             
             st.markdown("---")
     
@@ -765,7 +768,10 @@ def display_qa_section(upload_id):
                 {
                     'question': qa['question'],
                     'answer': qa['answer'],
-                    'sources': [s['file'] for s in qa.get('sources', [])]
+                    'sources': [
+                        s.get('filepath') or s.get('file', 'unknown')
+                        for s in qa.get('sources', [])
+                    ]
                 }
                 for qa in st.session_state.chat_history
             ]

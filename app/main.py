@@ -18,12 +18,13 @@ from app.config import settings
 from app.routes import health, upload, files, summary, query, graph, comparison
 from utils.logger import setup_logger, RequestLogger
 from utils.cleanup import FileCleanupManager
+import utils.cleanup as cleanup_state
 
 # Setup logging
 logger = setup_logger(__name__, settings.log_level, settings.log_format)
 request_logger = RequestLogger(logger)
 
-# Global cleanup manager
+# Global cleanup manager reference used during startup/shutdown.
 cleanup_manager = None
 
 
@@ -50,6 +51,9 @@ async def lifespan(app: FastAPI):
             max_age_days=settings.max_file_age_days,
             cleanup_interval_hours=settings.cleanup_interval_hours
         )
+        # Keep module-level shared reference in sync for route modules.
+        cleanup_state.cleanup_manager = cleanup_manager
+        app.state.cleanup_manager = cleanup_manager
         cleanup_manager.start_scheduled_cleanup()
         logger.info("✓ Cleanup scheduler started")
     
@@ -64,6 +68,7 @@ async def lifespan(app: FastAPI):
     logger.info("Shutting down...")
     if cleanup_manager:
         cleanup_manager.stop_scheduled_cleanup()
+        cleanup_state.cleanup_manager = None
 
 
 # Create FastAPI app

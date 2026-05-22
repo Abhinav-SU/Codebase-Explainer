@@ -222,15 +222,15 @@ async def delete_upload(upload_id: str):
     """
     Delete an upload and all its associated data.
     """
-    from utils.cleanup import cleanup_manager
+    import utils.cleanup as cleanup_state
     
-    if not cleanup_manager:
+    if not cleanup_state.cleanup_manager:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Cleanup service not available"
         )
     
-    success = cleanup_manager.cleanup_specific_upload(upload_id)
+    success = cleanup_state.cleanup_manager.cleanup_specific_upload(upload_id)
     
     if success:
         return {

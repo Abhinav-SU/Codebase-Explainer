@@ -3,6 +3,7 @@ Metadata Builder - Constructs standardized codebase metadata.
 Analyzes uploaded codebase and extracts all relevant information.
 """
 import ast
+import os
 from typing import List, Dict, Optional, Set
 from pathlib import Path
 from datetime import datetime
@@ -95,7 +96,8 @@ class MetadataBuilder:
     
     def _scan_directory(self):
         """Scan directory and collect file metadata."""
-        for dirpath, dirnames, filenames in self.upload_dir.walk():
+        for dirpath, dirnames, filenames in os.walk(self.upload_dir):
+            dirpath = Path(dirpath)
             # Skip excluded directories
             dirnames[:] = [d for d in dirnames if d not in self.EXCLUDE_DIRS]
             
